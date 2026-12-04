@@ -26,7 +26,8 @@
   <div class="frame"><img id="qr" alt="رمز QR — امسحه للتواصل مع أسرتي"></div>
   <img class="mark" src="brand/mada-wordmark.png" alt="مدى MADA">
   <div class="done">✓ تم مسح الرمز</div>
-  <audio id="snd" src="alarm.wav" preload="auto" loop playsinline></audio>
+  <audio id="siren" src="siren.wav" preload="auto" playsinline></audio>
+  <audio id="voice" src="voice.mp3" preload="auto" playsinline></audio>
   <button id="help" type="button">🔊 أحتاج لمساعدتك</button>
 <script>
   var t = new URLSearchParams(location.search).get('t') || 'ZcGfc7AAXnACz5zF2VpcwA';   // test patient «سالم عبدالله (تجريبي)»
@@ -48,15 +49,16 @@
   function say() {
     try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance('أحتاج لمساعدتك'); u.lang = 'ar-SA'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {}
   }
-  // a real audio file (siren + «أحتاج لمساعدتك») — the watch plays files more reliably than generated sound
-  var snd = document.getElementById('snd');
-  function stop() { snd.pause(); snd.currentTime = 0; if (timer) { clearInterval(timer); timer = null; } document.body.classList.remove('on'); btn.textContent = '🔊 أحتاج لمساعدتك'; }
+  // siren → «أحتاج لمساعدتك، من فضلك» (natural voice) → siren → … until stopped
+  var sir = document.getElementById('siren'), voi = document.getElementById('voice'), playing = false;
+  function next(a) { if (!playing) return; a.currentTime = 0; a.volume = 1; var p = a.play(); if (p && p.catch) p.catch(function () { siren(); }); }
+  sir.addEventListener('ended', function () { next(voi); });
+  voi.addEventListener('ended', function () { setTimeout(function () { next(sir); }, 500); });
+  function stop() { playing = false; sir.pause(); voi.pause(); document.body.classList.remove('on'); btn.textContent = '🔊 أحتاج لمساعدتك'; }
   btn.addEventListener('click', function () {
-    if (document.body.classList.contains('on')) return stop();
-    document.body.classList.add('on'); btn.textContent = '⏹ إيقاف الصوت';
-    snd.volume = 1; snd.currentTime = 0;
-    var p = snd.play();
-    if (p && p.catch) p.catch(function () { siren(); timer = setInterval(siren, 2500); });   // fallback: generated siren
+    if (playing) return stop();
+    playing = true; document.body.classList.add('on'); btn.textContent = '⏹ إيقاف الصوت';
+    next(sir);
     if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
   });
   // the light flashes until someone scans the QR, then turns off (server: lastQrScanAt changed)
